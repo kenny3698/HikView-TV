@@ -371,7 +371,7 @@ class MainActivity : ComponentActivity() {
 
         visible.forEachIndexed { idx, ch ->
             val chProfile = state.resolveProfileFor(ch) ?: return@forEachIndexed
-            val url = viewModel.buildLiveRtspUrl(ch, subStream = true)
+            val url = viewModel.buildLiveRtspUrl(ch, subStream = false)
             if (url.isBlank()) return@forEachIndexed
             if (idx == safeIdx) {
                 mappedStartIndex = urls.size
