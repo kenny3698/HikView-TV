@@ -1,5 +1,6 @@
 package app.hikviewtv.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -108,6 +110,11 @@ fun LiveGridScreen(
     var showNvrSwitcher by remember { mutableStateOf(false) }
     var isTopBarFocused by remember { mutableStateOf(false) }
     var hasGridTileFocus by remember { mutableStateOf(false) }
+    var isFullScreenGrid by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = isFullScreenGrid && !showCameraPicker && !showCycleDialog && !showNvrSwitcher) {
+        isFullScreenGrid = false
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     var isStarted by remember {
@@ -150,7 +157,7 @@ fun LiveGridScreen(
         showHintBar = false
     }
 
-    LaunchedEffect(visibleChannels.size, showControlsOverlay, anyDialogOpen) {
+    LaunchedEffect(visibleChannels.size, showControlsOverlay, anyDialogOpen, isFullScreenGrid) {
         if (!showControlsOverlay && !anyDialogOpen && visibleChannels.isNotEmpty() && !isTopBarFocused) {
             delay(40L)
             runCatching { firstTileFocus.requestFocus() }
@@ -166,193 +173,204 @@ fun LiveGridScreen(
         }
     }
 
+    val gridPadding = if (isFullScreenGrid) 0.dp else 6.dp
+    val gridSpacing = if (isFullScreenGrid) 1.dp else 6.dp
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(TvPalette.Bg)
+            .background(if (isFullScreenGrid) Color.Black else TvPalette.Bg)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Surface(
-                color = TvPalette.Surface,
-                shadowElevation = 2.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onFocusChanged { isTopBarFocused = it.hasFocus }
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .background(TvPalette.Accent)
-                    )
-
-                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                        val isCompactWidth = maxWidth < 910.dp
-                        val ultraTight = isCompactWidth && totalPages > 1
-
-                        Row(
+            if (!isFullScreenGrid) {
+                Surface(
+                    color = TvPalette.Surface,
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { isTopBarFocused = it.hasFocus }
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = if (isCompactWidth) 10.dp else 14.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                StatusDot(
-                                    color = if (state.isMultiNvrMode) TvPalette.Accent else TvPalette.LiveGreen,
-                                    size = 8.dp
-                                )
-                                TvPillButton(
-                                    label = state.activeHeaderTitle,
-                                    icon = if (state.isMultiNvrMode) Icons.Default.Layers else null,
-                                    trailingIcon = Icons.Default.KeyboardArrowDown,
-                                    selected = state.isMultiNvrMode,
-                                    compact = true,
-                                    modifier = Modifier.weight(1f, fill = false),
-                                    onClick = { showNvrSwitcher = true }
-                                )
-                                if (allChannels.isNotEmpty() && !ultraTight) {
-                                    val countText = if (channels.size != allChannels.size) {
-                                        "${channels.size}/${allChannels.size}"
-                                    } else {
-                                        "${channels.size} ch"
-                                    }
-                                    Surface(
-                                        color = TvPalette.SurfaceHigh,
-                                        shape = RoundedCornerShape(6.dp)
-                                    ) {
-                                        Text(
-                                            text = countText,
-                                            color = TvPalette.TextSecondary,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                            }
+                                .height(3.dp)
+                                .background(TvPalette.Accent)
+                        )
+
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val isCompactWidth = maxWidth < 910.dp
+                            val ultraTight = isCompactWidth && totalPages > 1
 
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(if (ultraTight) 3.dp else 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = if (isCompactWidth) 10.dp else 14.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Surface(
-                                    color = TvPalette.SurfaceHigh,
-                                    shape = RoundedCornerShape(9.dp),
-                                    border = BorderStroke(1.dp, TvPalette.Border)
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(2.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        GridLayout.entries.forEach { gridOption ->
-                                            TvPillButton(
-                                                label = gridOption.label,
-                                                selected = layout == gridOption,
-                                                compact = true,
-                                                onClick = {
-                                                    viewModel.setGridLayout(gridOption)
-                                                    onDismissControls()
-                                                }
+                                    StatusDot(
+                                        color = if (state.isMultiNvrMode) TvPalette.Accent else TvPalette.LiveGreen,
+                                        size = 8.dp
+                                    )
+                                    TvPillButton(
+                                        label = state.activeHeaderTitle,
+                                        icon = if (state.isMultiNvrMode) Icons.Default.Layers else null,
+                                        trailingIcon = Icons.Default.KeyboardArrowDown,
+                                        selected = state.isMultiNvrMode,
+                                        compact = true,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                        onClick = { showNvrSwitcher = true }
+                                    )
+                                    if (allChannels.isNotEmpty() && !ultraTight) {
+                                        val countText = if (channels.size != allChannels.size) {
+                                            "${channels.size}/${allChannels.size}"
+                                        } else {
+                                            "${channels.size} ch"
+                                        }
+                                        Surface(
+                                            color = TvPalette.SurfaceHigh,
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                text = countText,
+                                                color = TvPalette.TextSecondary,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }
                                     }
                                 }
 
-                                if (totalPages > 1) {
-                                    TvPillButton(
-                                        label = "",
-                                        icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                        compact = true,
-                                        onClick = { viewModel.stepGridPage(-1, manual = true) }
-                                    )
-                                    TvPillButton(
-                                        label = "${safePage + 1}/$totalPages",
-                                        trailingIcon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        compact = true,
-                                        onClick = { viewModel.stepGridPage(1, manual = true) }
-                                    )
-                                    TvPillButton(
-                                        label = if (autoCycleEnabled) "${secondsRemaining}s" else if (ultraTight) "" else "Cycle",
-                                        icon = if (autoCycleEnabled) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                        selected = autoCycleEnabled,
-                                        compact = true,
-                                        onClick = { viewModel.toggleAutoCycle() }
-                                    )
-                                    TvPillButton(
-                                        label = formatAutoCycleSeconds(autoCycleIntervalSeconds),
-                                        icon = if (ultraTight) null else Icons.Default.Timer,
-                                        compact = true,
-                                        onClick = { showCycleDialog = true }
-                                    )
-                                }
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(if (ultraTight) 3.dp else 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        color = TvPalette.SurfaceHigh,
+                                        shape = RoundedCornerShape(9.dp),
+                                        border = BorderStroke(1.dp, TvPalette.Border)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(2.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            GridLayout.entries.forEach { gridOption ->
+                                                TvPillButton(
+                                                    label = gridOption.label,
+                                                    selected = layout == gridOption,
+                                                    compact = true,
+                                                    onClick = {
+                                                        viewModel.setGridLayout(gridOption)
+                                                        onDismissControls()
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
 
-                                if (allChannels.size > 1) {
+                                    if (totalPages > 1) {
+                                        TvPillButton(
+                                            label = "",
+                                            icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                            compact = true,
+                                            onClick = { viewModel.stepGridPage(-1, manual = true) }
+                                        )
+                                        TvPillButton(
+                                            label = "${safePage + 1}/$totalPages",
+                                            trailingIcon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                            compact = true,
+                                            onClick = { viewModel.stepGridPage(1, manual = true) }
+                                        )
+                                        TvPillButton(
+                                            label = if (autoCycleEnabled) "${secondsRemaining}s" else if (ultraTight) "" else "Cycle",
+                                            icon = if (autoCycleEnabled) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                            selected = autoCycleEnabled,
+                                            compact = true,
+                                            onClick = { viewModel.toggleAutoCycle() }
+                                        )
+                                        TvPillButton(
+                                            label = formatAutoCycleSeconds(autoCycleIntervalSeconds),
+                                            icon = if (ultraTight) null else Icons.Default.Timer,
+                                            compact = true,
+                                            onClick = { showCycleDialog = true }
+                                        )
+                                    }
+
+                                    if (allChannels.size > 1) {
+                                        TvPillButton(
+                                            label = if (ultraTight) "" else "Cams",
+                                            icon = Icons.Default.GridView,
+                                            selected = state.hasCustomGridSelection,
+                                            compact = true,
+                                            onClick = { showCameraPicker = true }
+                                        )
+                                    }
+                                    if (channels.isNotEmpty()) {
+                                        TvPillButton(
+                                            label = if (ultraTight) "" else "Full",
+                                            icon = Icons.Default.Fullscreen,
+                                            compact = true,
+                                            onClick = { isFullScreenGrid = true }
+                                        )
+                                        TvPillButton(
+                                            label = if (ultraTight) "" else "PiP",
+                                            icon = Icons.Default.PictureInPictureAlt,
+                                            compact = true,
+                                            onClick = { onEnterPip(viewModel.currentSingleCameraIndex()) }
+                                        )
+                                    }
                                     TvPillButton(
-                                        label = if (ultraTight) "" else "Cams",
-                                        icon = Icons.Default.GridView,
-                                        selected = state.hasCustomGridSelection,
+                                        label = if (ultraTight) "" else "Clips",
+                                        icon = Icons.Default.History,
                                         compact = true,
-                                        onClick = { showCameraPicker = true }
+                                        onClick = { viewModel.openPlayback() }
+                                    )
+                                    TvPillButton(
+                                        label = if (totalPages > 1 || isCompactWidth) "" else "Refresh",
+                                        icon = Icons.Default.Refresh,
+                                        compact = true,
+                                        onClick = { viewModel.refreshLiveStreams() }
+                                    )
+                                    TvPillButton(
+                                        label = if (ultraTight) "" else "NVR",
+                                        icon = Icons.Default.Settings,
+                                        compact = true,
+                                        onClick = { viewModel.openSetup(profile) }
                                     )
                                 }
-                                if (channels.isNotEmpty()) {
-                                    TvPillButton(
-                                        label = if (ultraTight) "" else "PiP",
-                                        icon = Icons.Default.PictureInPictureAlt,
-                                        compact = true,
-                                        onClick = { onEnterPip(viewModel.currentSingleCameraIndex()) }
-                                    )
-                                }
-                                TvPillButton(
-                                    label = if (ultraTight) "" else "Clips",
-                                    icon = Icons.Default.History,
-                                    compact = true,
-                                    onClick = { viewModel.openPlayback() }
-                                )
-                                TvPillButton(
-                                    label = if (totalPages > 1 || isCompactWidth) "" else "Refresh",
-                                    icon = Icons.Default.Refresh,
-                                    compact = true,
-                                    onClick = { viewModel.refreshLiveStreams() }
-                                )
-                                TvPillButton(
-                                    label = if (ultraTight) "" else "NVR",
-                                    icon = Icons.Default.Settings,
-                                    compact = true,
-                                    onClick = { viewModel.openSetup(profile) }
-                                )
                             }
                         }
+
+                        HorizontalDivider(thickness = 1.dp, color = TvPalette.Border)
                     }
-
-                    HorizontalDivider(thickness = 1.dp, color = TvPalette.Border)
                 }
-            }
 
-            if (!state.partialNvrWarning.isNullOrBlank()) {
-                Surface(
-                    color = Color(0xFFFFFBEB),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = state.partialNvrWarning,
-                        color = TvPalette.WarningAmber,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
-                    )
+                if (!state.partialNvrWarning.isNullOrBlank()) {
+                    Surface(
+                        color = Color(0xFFFFFBEB),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = state.partialNvrWarning,
+                            color = TvPalette.WarningAmber,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
 
@@ -360,7 +378,7 @@ fun LiveGridScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(6.dp)
+                    .padding(gridPadding)
                     .onFocusChanged { hasGridTileFocus = it.hasFocus }
             ) {
                 when {
@@ -423,17 +441,113 @@ fun LiveGridScreen(
                             }
                         }
                     }
+                    layout == GridLayout.GRID_2_PLUS_1 -> {
+                        val topLeft = visibleChannels.getOrNull(0)
+                        val topRight = visibleChannels.getOrNull(1)
+                        val bottomWide = visibleChannels.getOrNull(2)
+
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(gridSpacing)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(gridSpacing)
+                            ) {
+                                listOf(topLeft, topRight).forEachIndexed { idx, ch ->
+                                    val chProfile = state.resolveProfileFor(ch)
+                                    if (ch != null && chProfile != null) {
+                                        val isHd = !chProfile.preferSubStreamInFullScreen
+                                        CameraGridTile(
+                                            channel = ch,
+                                            rtspUrl = viewModel.buildLiveRtspUrl(ch, subStream = chProfile.preferSubStreamInFullScreen),
+                                            useTcp = chProfile.useTcpTransport,
+                                            reconnectKey = state.streamRefreshNonce,
+                                            isMultiCamera = true,
+                                            forceHd = isHd,
+                                            borderless = isFullScreenGrid,
+                                            showNvrTag = state.isMultiNvrMode,
+                                            startupDelayMs = idx * 280L,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                                .onFocusChanged { focusState ->
+                                                    if (focusState.isFocused) {
+                                                        viewModel.onGridChannelFocused(ch)
+                                                    }
+                                                }
+                                                .then(if (idx == 0) Modifier.focusRequester(firstTileFocus) else Modifier),
+                                            onClick = {
+                                                if (isFullScreenGrid) {
+                                                    isFullScreenGrid = false
+                                                } else {
+                                                    viewModel.openFullScreenForChannel(ch)
+                                                }
+                                            }
+                                        )
+                                    } else {
+                                        EmptyCameraSlot(
+                                            borderless = isFullScreenGrid,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
+                                        )
+                                    }
+                                }
+                            }
+
+                            val bottomProfile = state.resolveProfileFor(bottomWide)
+                            if (bottomWide != null && bottomProfile != null) {
+                                val isHd = !bottomProfile.preferSubStreamInFullScreen
+                                CameraGridTile(
+                                    channel = bottomWide,
+                                    rtspUrl = viewModel.buildLiveRtspUrl(bottomWide, subStream = bottomProfile.preferSubStreamInFullScreen),
+                                    useTcp = bottomProfile.useTcpTransport,
+                                    reconnectKey = state.streamRefreshNonce,
+                                    isMultiCamera = true,
+                                    forceHd = isHd,
+                                    borderless = isFullScreenGrid,
+                                    showNvrTag = state.isMultiNvrMode,
+                                    startupDelayMs = 560L,
+                                    modifier = Modifier
+                                        .weight(1.4f)
+                                        .fillMaxWidth()
+                                        .onFocusChanged { focusState ->
+                                            if (focusState.isFocused) {
+                                                viewModel.onGridChannelFocused(bottomWide)
+                                            }
+                                        },
+                                    onClick = {
+                                        if (isFullScreenGrid) {
+                                            isFullScreenGrid = false
+                                        } else {
+                                            viewModel.openFullScreenForChannel(bottomWide)
+                                        }
+                                    }
+                                )
+                            } else {
+                                EmptyCameraSlot(
+                                    borderless = isFullScreenGrid,
+                                    modifier = Modifier
+                                        .weight(1.4f)
+                                        .fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
                     layout == GridLayout.SPOTLIGHT_1_PLUS_7 -> {
                         val heroChannel = visibleChannels.getOrNull(0)
                         Column(
                             modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(gridSpacing)
                         ) {
                             Row(
                                 modifier = Modifier
                                     .weight(3f)
                                     .fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(gridSpacing)
                             ) {
                                 if (heroChannel != null) {
                                     CameraGridTile(
@@ -442,6 +556,7 @@ fun LiveGridScreen(
                                         useTcp = viewModel.useTcpFor(heroChannel),
                                         reconnectKey = state.streamRefreshNonce,
                                         isMultiCamera = true,
+                                        borderless = isFullScreenGrid,
                                         showNvrTag = state.isMultiNvrMode,
                                         startupDelayMs = 0L,
                                         focusActionLabel = "OK • Full Screen",
@@ -454,10 +569,17 @@ fun LiveGridScreen(
                                                 }
                                             }
                                             .focusRequester(firstTileFocus),
-                                        onClick = { viewModel.openFullScreenForChannel(heroChannel) }
+                                        onClick = {
+                                            if (isFullScreenGrid) {
+                                                isFullScreenGrid = false
+                                            } else {
+                                                viewModel.openFullScreenForChannel(heroChannel)
+                                            }
+                                        }
                                     )
                                 } else {
                                     EmptyCameraSlot(
+                                        borderless = isFullScreenGrid,
                                         modifier = Modifier
                                             .weight(3f)
                                             .fillMaxHeight()
@@ -468,7 +590,7 @@ fun LiveGridScreen(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight(),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    verticalArrangement = Arrangement.spacedBy(gridSpacing)
                                 ) {
                                     for (slotIdx in 1..3) {
                                         val ch = visibleChannels.getOrNull(slotIdx)
@@ -479,6 +601,7 @@ fun LiveGridScreen(
                                                 useTcp = viewModel.useTcpFor(ch),
                                                 reconnectKey = state.streamRefreshNonce,
                                                 isMultiCamera = true,
+                                                borderless = isFullScreenGrid,
                                                 showNvrTag = state.isMultiNvrMode,
                                                 compactTile = true,
                                                 startupDelayMs = slotIdx * 280L,
@@ -491,10 +614,17 @@ fun LiveGridScreen(
                                                             viewModel.onGridChannelFocused(ch)
                                                         }
                                                     },
-                                                onClick = { viewModel.promoteToSpotlight(ch) }
+                                                onClick = {
+                                                    if (isFullScreenGrid) {
+                                                        isFullScreenGrid = false
+                                                    } else {
+                                                        viewModel.promoteToSpotlight(ch)
+                                                    }
+                                                }
                                             )
                                         } else {
                                             EmptyCameraSlot(
+                                                borderless = isFullScreenGrid,
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .fillMaxWidth()
@@ -508,7 +638,7 @@ fun LiveGridScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(gridSpacing)
                             ) {
                                 for (slotIdx in 4..7) {
                                     val ch = visibleChannels.getOrNull(slotIdx)
@@ -519,6 +649,7 @@ fun LiveGridScreen(
                                             useTcp = viewModel.useTcpFor(ch),
                                             reconnectKey = state.streamRefreshNonce,
                                             isMultiCamera = true,
+                                            borderless = isFullScreenGrid,
                                             showNvrTag = state.isMultiNvrMode,
                                             compactTile = true,
                                             startupDelayMs = slotIdx * 280L,
@@ -531,10 +662,17 @@ fun LiveGridScreen(
                                                         viewModel.onGridChannelFocused(ch)
                                                     }
                                                 },
-                                            onClick = { viewModel.promoteToSpotlight(ch) }
+                                            onClick = {
+                                                if (isFullScreenGrid) {
+                                                    isFullScreenGrid = false
+                                                } else {
+                                                    viewModel.promoteToSpotlight(ch)
+                                                }
+                                            }
                                         )
                                     } else {
                                         EmptyCameraSlot(
+                                            borderless = isFullScreenGrid,
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .fillMaxHeight()
@@ -548,14 +686,14 @@ fun LiveGridScreen(
                         val isMultiCamera = layout != GridLayout.SINGLE
                         Column(
                             modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(gridSpacing)
                         ) {
                             for (row in 0 until layout.rows) {
                                 Row(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(gridSpacing)
                                 ) {
                                     for (col in 0 until layout.columns) {
                                         val slotIdx = row * layout.columns + col
@@ -576,6 +714,7 @@ fun LiveGridScreen(
                                                 reconnectKey = state.streamRefreshNonce,
                                                 isMultiCamera = isMultiCamera,
                                                 forceHd = isHdGrid,
+                                                borderless = isFullScreenGrid,
                                                 showNvrTag = state.isMultiNvrMode,
                                                 startupDelayMs = if (isMultiCamera) slotIdx * 280L else 0L,
                                                 modifier = Modifier
@@ -587,10 +726,17 @@ fun LiveGridScreen(
                                                         }
                                                     }
                                                     .then(if (slotIdx == 0) Modifier.focusRequester(firstTileFocus) else Modifier),
-                                                onClick = { viewModel.openFullScreenForChannel(channel) }
+                                                onClick = {
+                                                    if (isFullScreenGrid) {
+                                                        isFullScreenGrid = false
+                                                    } else {
+                                                        viewModel.openFullScreenForChannel(channel)
+                                                    }
+                                                }
                                             )
                                         } else {
                                             EmptyCameraSlot(
+                                                borderless = isFullScreenGrid,
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .fillMaxHeight()
@@ -606,7 +752,7 @@ fun LiveGridScreen(
         }
 
         AnimatedVisibility(
-            visible = showHintBar && channels.isNotEmpty() && !anyDialogOpen,
+            visible = showHintBar && channels.isNotEmpty() && !anyDialogOpen && !isFullScreenGrid,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
@@ -684,11 +830,14 @@ fun LiveGridScreen(
 }
 
 @Composable
-private fun EmptyCameraSlot(modifier: Modifier = Modifier) {
+private fun EmptyCameraSlot(
+    borderless: Boolean = false,
+    modifier: Modifier = Modifier
+) {
     Surface(
-        color = TvPalette.SurfaceHigh,
-        shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, TvPalette.Border),
+        color = if (borderless) Color(0xFFBDBDBD) else TvPalette.SurfaceHigh,
+        shape = RoundedCornerShape(if (borderless) 0.dp else 8.dp),
+        border = if (borderless) null else BorderStroke(1.dp, TvPalette.Border),
         modifier = modifier
     ) {
         Box(
@@ -696,10 +845,10 @@ private fun EmptyCameraSlot(modifier: Modifier = Modifier) {
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Default.VideocamOff,
+                imageVector = if (borderless) Icons.Default.Add else Icons.Default.VideocamOff,
                 contentDescription = null,
-                tint = TvPalette.TextSecondary.copy(alpha = 0.28f),
-                modifier = Modifier.size(22.dp)
+                tint = if (borderless) Color.White.copy(alpha = 0.7f) else TvPalette.TextSecondary.copy(alpha = 0.28f),
+                modifier = Modifier.size(if (borderless) 34.dp else 22.dp)
             )
         }
     }
@@ -1264,6 +1413,7 @@ private fun CameraGridTile(
     reconnectKey: Int,
     isMultiCamera: Boolean,
     forceHd: Boolean = false,
+    borderless: Boolean = false,
     showNvrTag: Boolean,
     startupDelayMs: Long,
     modifier: Modifier = Modifier,
@@ -1277,7 +1427,7 @@ private fun CameraGridTile(
     TvFocusableCard(
         onClick = onClick,
         modifier = modifier,
-        cornerRadius = 8.dp,
+        cornerRadius = if (borderless) 0.dp else 8.dp,
         focusScale = 1.0f,
         containerColor = TvPalette.VideoCanvas,
         focusedContainerColor = TvPalette.VideoCanvas
@@ -1348,72 +1498,74 @@ private fun CameraGridTile(
                 }
             }
 
-            Surface(
-                color = if (focused) TvPalette.Accent else TvPalette.VideoOverlayBg,
-                shape = RoundedCornerShape(6.dp),
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(if (compactTile) 6.dp else 9.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(
-                        horizontal = if (compactTile) 7.dp else 9.dp,
-                        vertical = if (compactTile) 3.dp else 4.dp
-                    ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(if (compactTile) 5.dp else 6.dp)
-                ) {
-                    StatusDot(
-                        color = when {
-                            focused -> Color.White
-                            status == StreamStatus.PLAYING -> TvPalette.VideoLiveGreen
-                            status == StreamStatus.CONNECTING || status == StreamStatus.RECONNECTING -> TvPalette.WarningAmber
-                            else -> TvPalette.Accent
-                        },
-                        size = if (compactTile) 6.dp else 7.dp
-                    )
-                    val titleText = if (showNvrTag && channel.profileName.isNotBlank()) {
-                        "${channel.profileName} · ${channel.displayNumber} ${channel.name}"
-                    } else {
-                        "${channel.displayNumber}  ${channel.name}"
-                    }
-                    Text(
-                        text = titleText,
-                        color = TvPalette.VideoOverlayText,
-                        fontSize = if (compactTile) 11.5.sp else 13.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (isMultiCamera && !compactTile) {
-                        Text(
-                            text = if (forceHd) "HD" else "LQ",
-                            color = if (focused) Color.White.copy(alpha = 0.85f) else TvPalette.VideoOverlaySecondary,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-
-            if (focused) {
+            if (!borderless) {
                 Surface(
-                    color = TvPalette.Accent,
+                    color = if (focused) TvPalette.Accent else TvPalette.VideoOverlayBg,
                     shape = RoundedCornerShape(6.dp),
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
+                        .align(Alignment.TopStart)
                         .padding(if (compactTile) 6.dp else 9.dp)
                 ) {
-                    Text(
-                        text = focusActionLabel,
-                        color = TvPalette.OnAccent,
-                        fontSize = if (compactTile) 10.5.sp else 12.sp,
-                        fontWeight = FontWeight.Bold,
+                    Row(
                         modifier = Modifier.padding(
                             horizontal = if (compactTile) 7.dp else 9.dp,
                             vertical = if (compactTile) 3.dp else 4.dp
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(if (compactTile) 5.dp else 6.dp)
+                    ) {
+                        StatusDot(
+                            color = when {
+                                focused -> Color.White
+                                status == StreamStatus.PLAYING -> TvPalette.VideoLiveGreen
+                                status == StreamStatus.CONNECTING || status == StreamStatus.RECONNECTING -> TvPalette.WarningAmber
+                                else -> TvPalette.Accent
+                            },
+                            size = if (compactTile) 6.dp else 7.dp
                         )
-                    )
+                        val titleText = if (showNvrTag && channel.profileName.isNotBlank()) {
+                            "${channel.profileName} · ${channel.displayNumber} ${channel.name}"
+                        } else {
+                            "${channel.displayNumber}  ${channel.name}"
+                        }
+                        Text(
+                            text = titleText,
+                            color = TvPalette.VideoOverlayText,
+                            fontSize = if (compactTile) 11.5.sp else 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (isMultiCamera && !compactTile) {
+                            Text(
+                                text = if (forceHd) "HD" else "LQ",
+                                color = if (focused) Color.White.copy(alpha = 0.85f) else TvPalette.VideoOverlaySecondary,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                if (focused) {
+                    Surface(
+                        color = TvPalette.Accent,
+                        shape = RoundedCornerShape(6.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(if (compactTile) 6.dp else 9.dp)
+                    ) {
+                        Text(
+                            text = focusActionLabel,
+                            color = TvPalette.OnAccent,
+                            fontSize = if (compactTile) 10.5.sp else 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(
+                                horizontal = if (compactTile) 7.dp else 9.dp,
+                                vertical = if (compactTile) 3.dp else 4.dp
+                            )
+                        )
+                    }
                 }
             }
         }
