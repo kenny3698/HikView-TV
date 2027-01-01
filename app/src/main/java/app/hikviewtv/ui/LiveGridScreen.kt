@@ -174,7 +174,8 @@ fun LiveGridScreen(
     }
 
     val gridPadding = if (isFullScreenGrid) 0.dp else 6.dp
-    val gridSpacing = if (isFullScreenGrid) 1.dp else 6.dp
+    val gridSpacing = if (isFullScreenGrid) 0.dp else 6.dp
+    val twoPlusOneAspectOverride = if (layout == GridLayout.GRID_2_PLUS_1) "16:9" else null
 
     Box(
         modifier = Modifier
@@ -468,6 +469,7 @@ fun LiveGridScreen(
                                             isMultiCamera = true,
                                             forceHd = isHd,
                                             borderless = isFullScreenGrid,
+                                            aspectRatioOverride = twoPlusOneAspectOverride,
                                             showNvrTag = state.isMultiNvrMode,
                                             startupDelayMs = idx * 280L,
                                             modifier = Modifier
@@ -479,13 +481,7 @@ fun LiveGridScreen(
                                                     }
                                                 }
                                                 .then(if (idx == 0) Modifier.focusRequester(firstTileFocus) else Modifier),
-                                            onClick = {
-                                                if (isFullScreenGrid) {
-                                                    isFullScreenGrid = false
-                                                } else {
-                                                    viewModel.openFullScreenForChannel(ch)
-                                                }
-                                            }
+                                            onClick = { viewModel.openFullScreenForChannel(ch) }
                                         )
                                     } else {
                                         EmptyCameraSlot(
@@ -509,6 +505,7 @@ fun LiveGridScreen(
                                     isMultiCamera = true,
                                     forceHd = isHd,
                                     borderless = isFullScreenGrid,
+                                    aspectRatioOverride = twoPlusOneAspectOverride,
                                     showNvrTag = state.isMultiNvrMode,
                                     startupDelayMs = 560L,
                                     modifier = Modifier
@@ -519,13 +516,7 @@ fun LiveGridScreen(
                                                 viewModel.onGridChannelFocused(bottomWide)
                                             }
                                         },
-                                    onClick = {
-                                        if (isFullScreenGrid) {
-                                            isFullScreenGrid = false
-                                        } else {
-                                            viewModel.openFullScreenForChannel(bottomWide)
-                                        }
-                                    }
+                                    onClick = { viewModel.openFullScreenForChannel(bottomWide) }
                                 )
                             } else {
                                 EmptyCameraSlot(
@@ -569,13 +560,7 @@ fun LiveGridScreen(
                                                 }
                                             }
                                             .focusRequester(firstTileFocus),
-                                        onClick = {
-                                            if (isFullScreenGrid) {
-                                                isFullScreenGrid = false
-                                            } else {
-                                                viewModel.openFullScreenForChannel(heroChannel)
-                                            }
-                                        }
+                                        onClick = { viewModel.openFullScreenForChannel(heroChannel) }
                                     )
                                 } else {
                                     EmptyCameraSlot(
@@ -614,13 +599,7 @@ fun LiveGridScreen(
                                                             viewModel.onGridChannelFocused(ch)
                                                         }
                                                     },
-                                                onClick = {
-                                                    if (isFullScreenGrid) {
-                                                        isFullScreenGrid = false
-                                                    } else {
-                                                        viewModel.promoteToSpotlight(ch)
-                                                    }
-                                                }
+                                                onClick = { viewModel.promoteToSpotlight(ch) }
                                             )
                                         } else {
                                             EmptyCameraSlot(
@@ -662,13 +641,7 @@ fun LiveGridScreen(
                                                         viewModel.onGridChannelFocused(ch)
                                                     }
                                                 },
-                                            onClick = {
-                                                if (isFullScreenGrid) {
-                                                    isFullScreenGrid = false
-                                                } else {
-                                                    viewModel.promoteToSpotlight(ch)
-                                                }
-                                            }
+                                            onClick = { viewModel.promoteToSpotlight(ch) }
                                         )
                                     } else {
                                         EmptyCameraSlot(
@@ -726,13 +699,7 @@ fun LiveGridScreen(
                                                         }
                                                     }
                                                     .then(if (slotIdx == 0) Modifier.focusRequester(firstTileFocus) else Modifier),
-                                                onClick = {
-                                                    if (isFullScreenGrid) {
-                                                        isFullScreenGrid = false
-                                                    } else {
-                                                        viewModel.openFullScreenForChannel(channel)
-                                                    }
-                                                }
+                                                onClick = { viewModel.openFullScreenForChannel(channel) }
                                             )
                                         } else {
                                             EmptyCameraSlot(
@@ -767,11 +734,11 @@ fun LiveGridScreen(
                 Text(
                     text = when {
                         layout == GridLayout.SPOTLIGHT_1_PLUS_7 ->
-                            "OK on Main: Full Screen   •   OK on Small Cam: Make Main   •   Up: Switch NVR, Layout & Cams"
+                            "OK on Main: Full Screen   •   OK on Small Cam: Make Main   •   Up: Full Grid, Layout & Cams"
                         totalPages > 1 ->
-                            "OK: Full Screen   •   1–9: Jump to Camera   •   CH+/−: Page   •   Up: Switch NVR, Auto-Cycle & Cams"
+                            "OK: Full Screen   •   1–9: Jump to Camera   •   CH+/−: Page   •   Up: Full Grid, Auto-Cycle & Cams"
                         else ->
-                            "OK: Full Screen   •   1–9: Jump to Camera   •   Up: Switch NVR, Cams & PiP"
+                            "OK: Full Screen   •   1–9: Jump to Camera   •   Up: Full Grid, Cams & PiP"
                     },
                     color = TvPalette.VideoOverlayText,
                     fontSize = 12.5.sp,
@@ -835,7 +802,7 @@ private fun EmptyCameraSlot(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        color = if (borderless) Color(0xFFBDBDBD) else TvPalette.SurfaceHigh,
+        color = if (borderless) Color.Black else TvPalette.SurfaceHigh,
         shape = RoundedCornerShape(if (borderless) 0.dp else 8.dp),
         border = if (borderless) null else BorderStroke(1.dp, TvPalette.Border),
         modifier = modifier
@@ -844,12 +811,21 @@ private fun EmptyCameraSlot(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = if (borderless) Icons.Default.Add else Icons.Default.VideocamOff,
-                contentDescription = null,
-                tint = if (borderless) Color.White.copy(alpha = 0.7f) else TvPalette.TextSecondary.copy(alpha = 0.28f),
-                modifier = Modifier.size(if (borderless) 34.dp else 22.dp)
-            )
+            if (borderless) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.size(34.dp)
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.VideocamOff,
+                    contentDescription = null,
+                    tint = TvPalette.TextSecondary.copy(alpha = 0.28f),
+                    modifier = Modifier.size(22.dp)
+                )
+            }
         }
     }
 }
@@ -1414,6 +1390,7 @@ private fun CameraGridTile(
     isMultiCamera: Boolean,
     forceHd: Boolean = false,
     borderless: Boolean = false,
+    aspectRatioOverride: String? = null,
     showNvrTag: Boolean,
     startupDelayMs: Long,
     modifier: Modifier = Modifier,
@@ -1442,6 +1419,7 @@ private fun CameraGridTile(
                 isLiveStream = true,
                 useTextureView = true,
                 enableHardwareDecoding = !isMultiCamera || forceHd,
+                aspectRatio = aspectRatioOverride,
                 startupDelayMs = startupDelayMs,
                 reconnectKey = reconnectKey,
                 onStatusChanged = { status = it },
