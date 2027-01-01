@@ -166,6 +166,7 @@ fun VlcVideoSurface(
     isLiveStream: Boolean = true,
     useTextureView: Boolean = true,
     enableHardwareDecoding: Boolean = true,
+    aspectRatio: String? = null,
     startupDelayMs: Long = 0L,
     reconnectKey: Int = 0,
     controller: VlcPlaybackController? = null,
@@ -247,6 +248,7 @@ fun VlcVideoSurface(
             isLiveStream = isLiveStream,
             useTextureView = useTextureView,
             enableHardwareDecoding = enableHardwareDecoding,
+            aspectRatio = aspectRatio,
             isRetry = retryTick > 0,
             controller = controller,
             onStatusChanged = { newStatus -> status = newStatus },
@@ -265,6 +267,7 @@ private fun VlcSingleInstancePlayer(
     isLiveStream: Boolean,
     useTextureView: Boolean,
     enableHardwareDecoding: Boolean,
+    aspectRatio: String?,
     isRetry: Boolean,
     controller: VlcPlaybackController?,
     onStatusChanged: (StreamStatus) -> Unit,
@@ -291,6 +294,19 @@ private fun VlcSingleInstancePlayer(
     LaunchedEffect(activePlayer, muted) {
         val mp = activePlayer ?: return@LaunchedEffect
         runCatching { mp.volume = if (muted) 0 else 100 }
+    }
+
+    LaunchedEffect(activePlayer, aspectRatio) {
+        val mp = activePlayer ?: return@LaunchedEffect
+        runCatching {
+            mp.aspectRatio = aspectRatio
+            mp.scale = 0f
+            mp.videoScale = if (aspectRatio != null) {
+                MediaPlayer.ScaleType.SURFACE_BEST_FIT
+            } else {
+                MediaPlayer.ScaleType.SURFACE_BEST_FIT
+            }
+        }
     }
 
     // Create MediaPlayer ONLY once videoLayout exists so the null -> layout transition
@@ -367,6 +383,8 @@ private fun VlcSingleInstancePlayer(
             } else {
                 attachedWithPreferred.getOrThrow()
             }
+            mediaPlayer.aspectRatio = aspectRatio
+            mediaPlayer.scale = 0f
             mediaPlayer.videoScale = MediaPlayer.ScaleType.SURFACE_BEST_FIT
             val media = Media(libVlc, Uri.parse(rtspUrl)).apply {
                 setHWDecoderEnabled(enableHardwareDecoding, false)
