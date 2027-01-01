@@ -144,18 +144,6 @@ class VlcPlaybackController {
     }
 }
 
-/**
- * Safe, lifecycle-aware LibVLC video surface tuned for Android TV OS (including Google TV Streamer 4K).
- *
- * Key stability guarantees:
- * - Each retry / URL / surface mode gets its own fresh VLCVideoLayout via Compose `key(...)`,
- *   preventing a new MediaPlayer from ever racing an asynchronously stopping MediaPlayer on the same view.
- * - Multi-camera grid tiles use TextureView + software decode of small sub-streams so hardware
- *   MediaCodec decoders on MediaTek/Amlogic TV SoCs are never exhausted or deadlocked.
- * - PiP mode also uses TextureView + software decode on sub-streams so 4K foreground apps
- *   (YouTube, Netflix, etc.) keep uninterrupted access to the TV's primary hardware decoder.
- * - Stops cleanly on Lifecycle ON_STOP (backgrounded/dismissed) while staying alive in ON_PAUSE (PiP).
- */
 @Composable
 fun VlcVideoSurface(
     rtspUrl: String,
@@ -186,7 +174,6 @@ fun VlcVideoSurface(
     val lifecycleOwner = LocalLifecycleOwner.current
     var isStarted by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
 
-    // Stay active in PiP (ON_PAUSE still >= STARTED), release cleanly when backgrounded (ON_STOP)
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             isStarted = true
@@ -219,7 +206,6 @@ fun VlcVideoSurface(
         onStatusChanged(status)
     }
 
-    // Gentle auto-reconnect loop for live camera streams if Wi-Fi or NVR hiccups
     LaunchedEffect(status, isLiveStream, retryTick, rtspUrl, reconnectKey) {
         if (isLiveStream && (status == StreamStatus.RECONNECTING || status == StreamStatus.ERROR)) {
             val waitMs = when (retryTick) {
@@ -237,7 +223,6 @@ fun VlcVideoSurface(
         return
     }
 
-    // Key the entire surface + MediaPlayer together so two MediaPlayers NEVER share a VLCVideoLayout
     key(rtspUrl, reconnectKey, retryTick, useTextureView, enableHardwareDecoding, dropAudioTrack) {
         VlcSingleInstancePlayer(
             rtspUrl = rtspUrl,
@@ -302,15 +287,13 @@ private fun VlcSingleInstancePlayer(
             mp.aspectRatio = aspectRatio
             mp.scale = 0f
             mp.videoScale = if (aspectRatio != null) {
-                MediaPlayer.ScaleType.SURFACE_BEST_FIT
+                MediaPlayer.ScaleType.SURFACE_FILL
             } else {
                 MediaPlayer.ScaleType.SURFACE_BEST_FIT
             }
         }
     }
 
-    // Create MediaPlayer ONLY once videoLayout exists so the null -> layout transition
-    // never disposes and releases a remembered MediaPlayer before it starts playing.
     DisposableEffect(libVlc, videoLayout) {
         val layout = videoLayout ?: return@DisposableEffect onDispose {}
 
@@ -385,7 +368,11 @@ private fun VlcSingleInstancePlayer(
             }
             mediaPlayer.aspectRatio = aspectRatio
             mediaPlayer.scale = 0f
-            mediaPlayer.videoScale = MediaPlayer.ScaleType.SURFACE_BEST_FIT
+            mediaPlayer.videoScale = if (aspectRatio != null) {
+                MediaPlayer.ScaleType.SURFACE_FILL
+            } else {
+                MediaPlayer.ScaleType.SURFACE_BEST_FIT
+            }
             val media = Media(libVlc, Uri.parse(rtspUrl)).apply {
                 setHWDecoderEnabled(enableHardwareDecoding, false)
                 addOption(":drop-late-frames")
@@ -396,7 +383,6 @@ private fun VlcSingleInstancePlayer(
                     addOption(":rtsp-tcp")
                 }
                 if (!enableHardwareDecoding) {
-                    // Lightweight software decode budget for multi-cam LQ grid & PiP on 2 GB Android TV
                     addOption(":avcodec-threads=1")
                     addOption(":avcodec-skiploopfilter=4")
                     addOption(":rtsp-frame-buffer-size=250000")
@@ -435,7 +421,6 @@ private fun VlcSingleInstancePlayer(
                 controller.mediaPlayer = null
             }
             runCatching { mediaPlayer.setEventListener(null) }
-            // Detach views on main thread, then tear down native player off-thread
             runCatching { mediaPlayer.detachViews() }
             VlcEngine.releaseExecutor.execute {
                 runCatching { mediaPlayer.stop() }
